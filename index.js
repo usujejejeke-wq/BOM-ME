@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const {
   Client,
   GatewayIntentBits,
@@ -43,6 +45,12 @@ const ROLES = {
 };
 
 const COLOR = 0x8a2be2; // morado
+
+// Banners por defecto: imágenes que subes a GitHub junto a index.js
+// (el nombre debe coincidir EXACTO, en minúsculas)
+const BANNERS_POR_DEFECTO = {
+  panel3: 'reglas.png',
+};
 
 const c = (n) => `<#${CANALES[n]}>`;
 const r = (n) => `<@&${ROLES[n]}>`;
@@ -239,7 +247,7 @@ function crearComando(nombre, descripcion) {
     .addAttachmentOption((o) =>
       o
         .setName('banner')
-        .setDescription('Imagen de banner opcional (se muestra abajo del panel)')
+        .setDescription('Banner opcional (si no subes uno, se usa el del repo)')
         .setRequired(false)
     )
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
@@ -253,21 +261,32 @@ const comandos = [
   crearComando('panel3', 'Envía el panel de reglas de partida a un canal'),
 ];
 
-// Descarga el banner y lo vuelve a subir, así no caduca el link
+// Si subes un banner con el comando, se usa ese.
+// Si no, se usa el archivo del repo (si existe) para ese panel.
 async function prepararBanner(interaction) {
   const adjunto = interaction.options.getAttachment('banner');
-  if (!adjunto) return null;
 
-  if (!adjunto.contentType || !adjunto.contentType.startsWith('image/')) {
-    throw new Error('El banner debe ser una imagen (png, jpg, gif o webp).');
+  if (adjunto) {
+    if (!adjunto.contentType || !adjunto.contentType.startsWith('image/')) {
+      throw new Error('El banner debe ser una imagen (png, jpg, gif o webp).');
+    }
+    const res = await fetch(adjunto.url);
+    if (!res.ok) throw new Error('No pude descargar la imagen del banner.');
+    const buffer = Buffer.from(await res.arrayBuffer());
+    const ext = adjunto.contentType.split('/')[1].split(';')[0] || 'png';
+    return new AttachmentBuilder(buffer, { name: `banner.${ext}` });
   }
 
-  const res = await fetch(adjunto.url);
-  if (!res.ok) throw new Error('No pude descargar la imagen del banner.');
+  const archivo = BANNERS_POR_DEFECTO[interaction.commandName];
+  if (archivo) {
+    const ruta = path.join(__dirname, archivo);
+    if (fs.existsSync(ruta)) {
+      return new AttachmentBuilder(ruta, { name: archivo });
+    }
+    console.warn(`No encontré ${archivo} en el repo, el panel sale sin banner`);
+  }
 
-  const buffer = Buffer.from(await res.arrayBuffer());
-  const ext = adjunto.contentType.split('/')[1].split(';')[0] || 'png';
-  return new AttachmentBuilder(buffer, { name: `banner.${ext}` });
+  return null;
 }
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
