@@ -111,10 +111,39 @@ function buildButtons(guildId) {
   ];
 }
 
-const comandos = [
-  new SlashCommandBuilder()
-    .setName('panel1')
-    .setDescription("Envía el panel '¿Cómo se juega?' a un canal")
+// ==========================================================
+//  Cargos por victorias (de mayor a menor)
+// ==========================================================
+const CARGOS = [
+  { nombre: 'TERROR OF LUNAR', victorias: 500, id: '1553742034982936636' },
+  { nombre: 'EMPERADOR OF LUNAR', victorias: 250, id: '1553742119410081842' },
+  { nombre: 'JOGADOR VALORIZADO', victorias: 170, id: '1553742341582495834' },
+  { nombre: 'EGO ++++++', victorias: 50, id: '1553743345078112347' },
+  { nombre: 'CRAZY TO WIN', victorias: 40, id: '1553737182488039535' },
+  { nombre: 'GOAT +++++', victorias: 35, id: '1553743342364393493' },
+  { nombre: 'MAGNATA', victorias: 20, id: '1553751777881628764' },
+  { nombre: 'GOLDEN BOY', victorias: 10, id: '1579696456732905512' },
+];
+
+function buildEmbed2() {
+  const lineas = CARGOS.map(
+    (x) => `✅ \`${x.nombre}\` **${x.victorias} VICTORIAS** <@&${x.id}>`
+  );
+
+  const embed = new EmbedBuilder()
+    .setTitle('🌙 CARGOS LUNAR RANKING POR VICTORIAS')
+    .setDescription(lineas.join('\n\n'))
+    .setColor(COLOR)
+    .setFooter({ text: 'LUNAR RANKING' });
+
+  if (BANNER_URL) embed.setImage(BANNER_URL);
+  return embed;
+}
+
+function crearComando(nombre, descripcion) {
+  return new SlashCommandBuilder()
+    .setName(nombre)
+    .setDescription(descripcion)
     .addChannelOption((o) =>
       o
         .setName('canal')
@@ -124,7 +153,12 @@ const comandos = [
     )
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .setDMPermission(false)
-    .toJSON(),
+    .toJSON();
+}
+
+const comandos = [
+  crearComando('panel1', "Envía el panel '¿Cómo se juega?' a un canal"),
+  crearComando('panel2', 'Envía el panel de cargos por victorias a un canal'),
 ];
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
@@ -145,7 +179,18 @@ client.once('clientReady', async () => {
 });
 
 client.on('interactionCreate', async (interaction) => {
-  if (!interaction.isChatInputCommand() || interaction.commandName !== 'panel1') return;
+  if (!interaction.isChatInputCommand()) return;
+
+  const paneles = {
+    panel1: () => ({
+      embeds: [buildEmbed()],
+      components: buildButtons(interaction.guildId),
+    }),
+    panel2: () => ({ embeds: [buildEmbed2()] }),
+  };
+
+  const armar = paneles[interaction.commandName];
+  if (!armar) return;
 
   if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
     return interaction.reply({
@@ -157,10 +202,7 @@ client.on('interactionCreate', async (interaction) => {
   const canal = interaction.options.getChannel('canal');
 
   try {
-    await canal.send({
-      embeds: [buildEmbed()],
-      components: buildButtons(interaction.guildId),
-    });
+    await canal.send(armar());
     await interaction.reply({
       content: `✅ Panel enviado a ${canal}`,
       flags: MessageFlags.Ephemeral,
