@@ -166,13 +166,16 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 client.once('clientReady', async () => {
   console.log(`Conectado como ${client.user.tag}`);
   try {
+    let registrados;
     if (GUILD_ID) {
       const guild = await client.guilds.fetch(GUILD_ID);
-      await guild.commands.set(comandos);
+      registrados = await guild.commands.set(comandos);
+      console.log(`Registrados en el servidor ${guild.name} (${guild.id})`);
     } else {
-      await client.application.commands.set(comandos);
+      registrados = await client.application.commands.set(comandos);
+      console.log('Registrados globalmente');
     }
-    console.log('Comandos registrados');
+    console.log('Comandos:', registrados.map((x) => x.name).join(', '));
   } catch (err) {
     console.error('Error registrando comandos:', err);
   }
