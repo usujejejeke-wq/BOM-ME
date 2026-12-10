@@ -278,9 +278,12 @@ async function prepararBanner(interaction) {
   }
 
   const archivo = BANNERS_POR_DEFECTO[interaction.commandName];
+  console.log(`[banner] comando=${interaction.commandName} archivo por defecto=${archivo || 'ninguno'}`);
   if (archivo) {
     const ruta = path.join(__dirname, archivo);
-    if (fs.existsSync(ruta)) {
+    const existe = fs.existsSync(ruta);
+    console.log(`[banner] ruta=${ruta} existe=${existe}`);
+    if (existe) {
       return new AttachmentBuilder(ruta, { name: archivo });
     }
     console.warn(`No encontré ${archivo} en el repo, el panel sale sin banner`);
@@ -293,6 +296,7 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
 client.once('clientReady', async () => {
   console.log(`Conectado como ${client.user.tag}`);
+  console.log('Archivos que ve el bot:', fs.readdirSync(__dirname).join(', '));
   try {
     let registrados;
     if (GUILD_ID) {
@@ -337,6 +341,7 @@ client.on('interactionCreate', async (interaction) => {
   try {
     const banner = await prepararBanner(interaction);
     const payload = armar();
+    console.log(`[banner] se enviará con banner: ${banner ? banner.name : 'NO'}`);
 
     if (banner) {
       payload.embeds[0].setImage(`attachment://${banner.name}`);
