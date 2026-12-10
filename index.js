@@ -5,6 +5,7 @@ const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  AttachmentBuilder,
   SlashCommandBuilder,
   PermissionFlagsBits,
   ChannelType,
@@ -12,7 +13,7 @@ const {
 } = require('discord.js');
 
 const TOKEN = process.env.DISCORD_TOKEN;
-// Opcional: ID de tu servidor para que el comando aparezca al instante
+// Opcional: ID de tu servidor para que los comandos aparezcan al instante
 const GUILD_ID = process.env.GUILD_ID;
 
 if (!TOKEN) {
@@ -42,12 +43,14 @@ const ROLES = {
 };
 
 const COLOR = 0x8a2be2; // morado
-const BANNER_URL = null; // pon aqui un link de imagen si quieres banner abajo
 
 const c = (n) => `<#${CANALES[n]}>`;
 const r = (n) => `<@&${ROLES[n]}>`;
 
-function buildEmbed() {
+// ==========================================================
+//  PANEL 1: ¿Cómo se juega?
+// ==========================================================
+function buildEmbed1() {
   const texto = [
     '**Si eres nuevo y no sabes cómo empezar a jugar, lee esto rápido.**',
     '',
@@ -77,14 +80,11 @@ function buildEmbed() {
     'Cuando tengas tu equipo listo, solo espera a que salga partida.',
   ].join('\n');
 
-  const embed = new EmbedBuilder()
+  return new EmbedBuilder()
     .setTitle('🌙 ¿CÓMO SE JUEGA EN LUNAR RANKING?')
     .setDescription(texto)
     .setColor(COLOR)
     .setFooter({ text: 'LUNAR RANKING' });
-
-  if (BANNER_URL) embed.setImage(BANNER_URL);
-  return embed;
 }
 
 function buildButtons(guildId) {
@@ -112,7 +112,7 @@ function buildButtons(guildId) {
 }
 
 // ==========================================================
-//  Cargos por victorias (de mayor a menor)
+//  PANEL 2: Cargos por victorias (de mayor a menor)
 // ==========================================================
 const CARGOS = [
   { nombre: 'TERROR OF LUNAR', victorias: 500, id: '1553742034982936636' },
@@ -130,16 +130,101 @@ function buildEmbed2() {
     (x) => `✅ \`${x.nombre}\` **${x.victorias} VICTORIAS** <@&${x.id}>`
   );
 
-  const embed = new EmbedBuilder()
+  return new EmbedBuilder()
     .setTitle('🌙 CARGOS LUNAR RANKING POR VICTORIAS')
     .setDescription(lineas.join('\n\n'))
     .setColor(COLOR)
     .setFooter({ text: 'LUNAR RANKING' });
-
-  if (BANNER_URL) embed.setImage(BANNER_URL);
-  return embed;
 }
 
+// ==========================================================
+//  PANEL 3: Reglas de partida
+// ==========================================================
+const REGLAS_PARTIDA = [
+  {
+    name: '🔫 SALA Y ARMAS',
+    value: [
+      '• **SALA OBLIGATORIAMENTE** creada con: **XM8, UMP, DESERT, MINI UZI**. Las demás son opcionales del creador y lo que acuerden.',
+      '• La sala debe ser **OBLIGATORIAMENTE** rehecha si tiene atributos activados y faltan las armas.',
+      '• El uso de armas o granadas prohibidas obliga a entregar 1 round o será **W.O**.',
+    ].join('\n'),
+  },
+  {
+    name: '🐾 PERSONAJE O MASCOTA INCORRECTA',
+    value: [
+      'Si alguien entra con un personaje o mascota incorrecta, se permite llegar a un acuerdo entre los equipos.',
+      '• Si el equipo contrario lo permite, se debe entregar 1 round.',
+      '• Si **NO lo permite**, se debe salir y recrear la sala hasta el 3.er round. Si se supera ese límite, será **W.O**.',
+    ].join('\n'),
+  },
+  {
+    name: '🏗️ ZONAS PERMITIDAS',
+    value: [
+      '• Prohibido subir a casas, plataformas, contenedores y camiones.',
+      '• **ÚNICOS PERMITIDOS:** contenedores de **MARS ELECTRIC**, **SHIPYARD**, **HANGAR** y plataforma de **OBSERVATORIO**.',
+      '• Excepciones extras: skip de Clock, contenedores Represa.',
+    ].join('\n'),
+  },
+  {
+    name: '🔢 ROUNDS Y ORO',
+    value: [
+      '• Si la sala se crea con más de 13 rounds, la partida continúa normalmente para evitar desperdiciar la sala. El primer equipo en conseguir 7 rounds gana.',
+      '• Es **OBLIGATORIO** mantener el oro en su valor máximo.',
+      '• Cualquier modificación de estos valores exige recrear la sala. El incumplimiento de estas reglas podrá resultar en **W.O inmediato**.',
+    ].join('\n'),
+  },
+  {
+    name: '📋 REGLAS DE LA SALA',
+    value: [
+      '• Prohibido regalar/robar MVP general.',
+      '• Los bugs de puntos o MVP resultarán en el reinicio de todos los puntos y MVP de la persona que realizó la acción.',
+      '• Tolerancia de **7 minutos** para pasar la ID y contraseña, y **3 minutos** para dar GO.',
+      '• Prohibido sacar partida y abandonar: es **W.O** y win para el equipo contrario.',
+      '• Prohibido jugar fuera de la llamada del equipo, será advertencia.',
+      '• Prohibido invitar a jugadores aleatorios para jugar la partida, sí o sí tienen que jugar los de la fila.',
+    ].join('\n'),
+  },
+  {
+    name: '🎮 CUENTAS Y REPLAY',
+    value: [
+      '• Las cuentas **por debajo** del nivel 20 serán **W.O**. Si se utiliza una cuenta de este nivel, es **OBLIGATORIO** tener el replay activado.',
+      '• Replay sospechoso en cuentas menores de nivel 30 = **ban directo**. Para evitarlo, ten una grabación de pantalla o algún clip (máx. 3 rondas para rascar cualquier cosa).',
+    ].join('\n'),
+  },
+  {
+    name: '🐛 BUGS',
+    value:
+      'Prohibido utilizar cualquier tipo de bug del juego. En caso de utilizarlo, se debe entregar 1 round o será **W.O**.',
+  },
+  {
+    name: '📱 EMULADOR / MOVILADOR',
+    value:
+      'Emulador o movilador en la cola mobile: se puede, pero tienen que confirmarlo y que los acepten. Si no = **W.O + BLACKLIST DE 12 HORAS**.',
+  },
+  {
+    name: '🖥️ PEDIR PANTALLA',
+    value:
+      'Está permitido solicitar pantalla si el acusado ha conseguido: **+3 kills en 2v2 | +5 kills en 3v3 | +6 kills en 4v4**.',
+  },
+  {
+    name: '⏱️ AL FINALIZAR LA PARTIDA',
+    value:
+      'Después de finalizar la partida, será obligatorio esperar **3 minutos** antes de finalizarla. De lo contrario, será **W.O**.',
+  },
+];
+
+function buildEmbed3() {
+  return new EmbedBuilder()
+    .setTitle('📜 REGLAS DE PARTIDA | LUNAR RANKING')
+    .setDescription('Léelas antes de jugar. El incumplimiento puede terminar en **W.O**.')
+    .addFields(REGLAS_PARTIDA)
+    .setColor(COLOR)
+    .setFooter({ text: 'LUNAR RANKING' });
+}
+
+// ==========================================================
+//  Registro de comandos (todos tienen banner opcional)
+// ==========================================================
 function crearComando(nombre, descripcion) {
   return new SlashCommandBuilder()
     .setName(nombre)
@@ -151,6 +236,12 @@ function crearComando(nombre, descripcion) {
         .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
         .setRequired(true)
     )
+    .addAttachmentOption((o) =>
+      o
+        .setName('banner')
+        .setDescription('Imagen de banner opcional (se muestra abajo del panel)')
+        .setRequired(false)
+    )
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .setDMPermission(false)
     .toJSON();
@@ -159,7 +250,25 @@ function crearComando(nombre, descripcion) {
 const comandos = [
   crearComando('panel1', "Envía el panel '¿Cómo se juega?' a un canal"),
   crearComando('panel2', 'Envía el panel de cargos por victorias a un canal'),
+  crearComando('panel3', 'Envía el panel de reglas de partida a un canal'),
 ];
+
+// Descarga el banner y lo vuelve a subir, así no caduca el link
+async function prepararBanner(interaction) {
+  const adjunto = interaction.options.getAttachment('banner');
+  if (!adjunto) return null;
+
+  if (!adjunto.contentType || !adjunto.contentType.startsWith('image/')) {
+    throw new Error('El banner debe ser una imagen (png, jpg, gif o webp).');
+  }
+
+  const res = await fetch(adjunto.url);
+  if (!res.ok) throw new Error('No pude descargar la imagen del banner.');
+
+  const buffer = Buffer.from(await res.arrayBuffer());
+  const ext = adjunto.contentType.split('/')[1].split(';')[0] || 'png';
+  return new AttachmentBuilder(buffer, { name: `banner.${ext}` });
+}
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
@@ -186,10 +295,11 @@ client.on('interactionCreate', async (interaction) => {
 
   const paneles = {
     panel1: () => ({
-      embeds: [buildEmbed()],
+      embeds: [buildEmbed1()],
       components: buildButtons(interaction.guildId),
     }),
     panel2: () => ({ embeds: [buildEmbed2()] }),
+    panel3: () => ({ embeds: [buildEmbed3()] }),
   };
 
   const armar = paneles[interaction.commandName];
@@ -202,20 +312,25 @@ client.on('interactionCreate', async (interaction) => {
     });
   }
 
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const canal = interaction.options.getChannel('canal');
 
   try {
-    await canal.send(armar());
-    await interaction.reply({
-      content: `✅ Panel enviado a ${canal}`,
-      flags: MessageFlags.Ephemeral,
-    });
+    const banner = await prepararBanner(interaction);
+    const payload = armar();
+
+    if (banner) {
+      payload.embeds[0].setImage(`attachment://${banner.name}`);
+      payload.files = [banner];
+    }
+
+    await canal.send(payload);
+    await interaction.editReply(`✅ Panel enviado a ${canal}`);
   } catch (err) {
     console.error(err);
-    await interaction.reply({
-      content: `No pude enviar el panel a ${canal}. Revisa que el bot tenga permisos de ver el canal, enviar mensajes e insertar enlaces.`,
-      flags: MessageFlags.Ephemeral,
-    });
+    await interaction.editReply(
+      `No pude enviar el panel a ${canal}. ${err.message || ''}\nRevisa que el bot tenga permisos de ver el canal, enviar mensajes, insertar enlaces y adjuntar archivos.`
+    );
   }
 });
 
