@@ -46,11 +46,16 @@ const ROLES = {
 
 const COLOR = 0x8a2be2; // morado
 
-// Banners por defecto: imágenes que subes a GitHub junto a index.js
-// (el nombre debe coincidir EXACTO, en minúsculas)
-const BANNERS_POR_DEFECTO = {
-  panel3: 'reglas.png',
-};
+// ==========================================================
+//  BANNER de /reglas2
+//  1) Si usas la opción "banner" del comando, se usa esa imagen.
+//  2) Si no, se usa reglas.png del repo (junto a index.js).
+//  3) Si no existe, se usa el link de respaldo de GitHub.
+// ==========================================================
+const BANNER_ARCHIVO = 'reglas.png';
+const BANNER_URL_RESPALDO =
+  process.env.BANNER_URL ||
+  'https://raw.githubusercontent.com/usujejejeke-wq/BOM-ME/main/reglas.png';
 
 const c = (n) => `<#${CANALES[n]}>`;
 const r = (n) => `<@&${ROLES[n]}>`;
@@ -146,7 +151,7 @@ function buildEmbed2() {
 }
 
 // ==========================================================
-//  PANEL 3: Reglas de partida
+//  /reglas2: Reglas de partida + banner
 // ==========================================================
 const REGLAS_PARTIDA = [
   {
@@ -221,7 +226,7 @@ const REGLAS_PARTIDA = [
   },
 ];
 
-function buildEmbed3() {
+function buildEmbedReglas() {
   return new EmbedBuilder()
     .setTitle('📜 REGLAS DE PARTIDA | LUNAR RANKING')
     .setDescription('Léelas antes de jugar. El incumplimiento puede terminar en **W.O**.')
@@ -231,7 +236,7 @@ function buildEmbed3() {
 }
 
 // ==========================================================
-//  Registro de comandos (todos tienen banner opcional)
+//  Comandos
 // ==========================================================
 function crearComando(nombre, descripcion) {
   return new SlashCommandBuilder()
@@ -247,7 +252,7 @@ function crearComando(nombre, descripcion) {
     .addAttachmentOption((o) =>
       o
         .setName('banner')
-        .setDescription('Banner opcional (si no subes uno, se usa el del repo)')
+        .setDescription('Banner opcional (en /reglas2 ya viene uno por defecto)')
         .setRequired(false)
     )
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
@@ -258,14 +263,14 @@ function crearComando(nombre, descripcion) {
 const comandos = [
   crearComando('panel1', "Envía el panel '¿Cómo se juega?' a un canal"),
   crearComando('panel2', 'Envía el panel de cargos por victorias a un canal'),
-  crearComando('panel3', 'Envía el panel de reglas de partida a un canal'),
+  crearComando('reglas2', 'Envía las reglas de partida con banner a un canal'),
 ];
 
-// Si subes un banner con el comando, se usa ese.
-// Si no, se usa el archivo del repo (si existe) para ese panel.
+// Devuelve { file } o { url } o null, más el origen para informar
 async function prepararBanner(interaction) {
   const adjunto = interaction.options.getAttachment('banner');
 
+  // 1) Imagen adjuntada en el comando
   if (adjunto) {
     if (!adjunto.contentType || !adjunto.contentType.startsWith('image/')) {
       throw new Error('El banner debe ser una imagen (png, jpg, gif o webp).');
@@ -274,22 +279,29 @@ async function prepararBanner(interaction) {
     if (!res.ok) throw new Error('No pude descargar la imagen del banner.');
     const buffer = Buffer.from(await res.arrayBuffer());
     const ext = adjunto.contentType.split('/')[1].split(';')[0] || 'png';
-    return new AttachmentBuilder(buffer, { name: `banner.${ext}` });
+    return {
+      file: new AttachmentBuilder(buffer, { name: `banner.${ext}` }),
+      origen: 'imagen adjuntada',
+    };
   }
 
-  const archivo = BANNERS_POR_DEFECTO[interaction.commandName];
-  console.log(`[banner] comando=${interaction.commandName} archivo por defecto=${archivo || 'ninguno'}`);
-  if (archivo) {
-    const ruta = path.join(__dirname, archivo);
-    const existe = fs.existsSync(ruta);
-    console.log(`[banner] ruta=${ruta} existe=${existe}`);
-    if (existe) {
-      return new AttachmentBuilder(ruta, { name: archivo });
-    }
-    console.warn(`No encontré ${archivo} en el repo, el panel sale sin banner`);
+  // Solo /reglas2 tiene banner por defecto
+  if (interaction.commandName !== 'reglas2') return null;
+
+  // 2) Archivo reglas.png del repo
+  const ruta = path.join(__dirname, BANNER_ARCHIVO);
+  const existe = fs.existsSync(ruta);
+  console.log(`[banner] ruta=${ruta} existe=${existe}`);
+  if (existe) {
+    return {
+      file: new AttachmentBuilder(ruta, { name: BANNER_ARCHIVO }),
+      origen: 'reglas.png del repo',
+    };
   }
 
-  return null;
+  // 3) Link de respaldo de GitHub
+  console.log(`[banner] usando link de respaldo: ${BANNER_URL_RESPALDO}`);
+  return { url: BANNER_URL_RESPALDO, origen: 'link de GitHub' };
 }
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
@@ -322,7 +334,7 @@ client.on('interactionCreate', async (interaction) => {
       components: buildButtons(interaction.guildId),
     }),
     panel2: () => ({ embeds: [buildEmbed2()] }),
-    panel3: () => ({ embeds: [buildEmbed3()] }),
+    reglas2: () => ({ embeds: [buildEmbedReglas()] }),
   };
 
   const armar = paneles[interaction.commandName];
@@ -341,15 +353,18 @@ client.on('interactionCreate', async (interaction) => {
   try {
     const banner = await prepararBanner(interaction);
     const payload = armar();
-    console.log(`[banner] se enviará con banner: ${banner ? banner.name : 'NO'}`);
 
-    if (banner) {
-      payload.embeds[0].setImage(`attachment://${banner.name}`);
-      payload.files = [banner];
+    if (banner?.file) {
+      payload.embeds[0].setImage(`attachment://${banner.file.name}`);
+      payload.files = [banner.file];
+    } else if (banner?.url) {
+      payload.embeds[0].setImage(banner.url);
     }
 
     await canal.send(payload);
-    await interaction.editReply(`✅ Panel enviado a ${canal}`);
+    await interaction.editReply(
+      `✅ Panel enviado a ${canal}\n🖼️ Banner: ${banner ? banner.origen : 'sin banner'}`
+    );
   } catch (err) {
     console.error(err);
     await interaction.editReply(
